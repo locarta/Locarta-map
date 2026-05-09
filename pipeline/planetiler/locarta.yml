@@ -1,0 +1,443 @@
+schema_name: Locarta Basemap
+schema_description: Minimal roads, water, landuse parks, coastline, and building PMTiles basemap for styled area previews and map exports.
+version: 1
+is_overlay: false
+attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
+
+args:
+  osm_url:
+    description: OSM PBF URL used to populate the local cache when missing.
+    default: https://download.geofabrik.de/north-america/us/texas-latest.osm.pbf
+  osm_local_path:
+    description: Local OSM PBF path.
+    default: input.osm.pbf
+  water_polygons_url:
+    description: Water polygons archive used for sea/ocean fill outside OSM inland-water features.
+    default: https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip
+  water_polygons_local_path:
+    description: Local water polygons archive path.
+    default: data/sources/water-polygons-split-3857.zip
+  minzoom: 0
+  maxzoom: 15
+  render_maxzoom: 15
+  force: true
+
+sources:
+  osm:
+    type: osm
+    url: '${ args.osm_url }'
+    local_path: '${ args.osm_local_path }'
+  water_polygons:
+    type: shapefile
+    url: '${ args.water_polygons_url }'
+    local_path: '${ args.water_polygons_local_path }'
+
+definitions:
+  motorway_attrs: &motorway_attrs
+    - key: class
+      value: motorway
+  trunk_attrs: &trunk_attrs
+    - key: class
+      value: trunk
+  primary_attrs: &primary_attrs
+    - key: class
+      value: primary
+  secondary_attrs: &secondary_attrs
+    - key: class
+      value: secondary
+  tertiary_attrs: &tertiary_attrs
+    - key: class
+      value: tertiary
+  residential_attrs: &residential_attrs
+    - key: class
+      value: residential
+  railway_attrs: &railway_attrs
+    - key: class
+      value: rail
+layers:
+  - id: water
+    buffer: 4
+    features:
+      - source: water_polygons
+        geometry: polygon
+        min_zoom: 0
+      - source: osm
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          natural: water
+      - source: osm
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          natural:
+            - bay
+      - source: osm
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          water:
+            - basin
+            - canal
+            - dock
+            - harbour
+            - harbor
+            - lagoon
+            - lake
+            - moat
+            - oxbow
+            - pond
+            - reservoir
+            - river
+      - source: osm
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          waterway: riverbank
+      - source: osm
+        geometry: polygon
+        min_zoom: 0
+        include_when:
+          landuse: reservoir
+    tile_post_process:
+      merge_polygons:
+        min_area: 6
+        min_area_at_max_zoom: 0.75
+        tolerance: 0.9
+        tolerance_at_max_zoom: 0.18
+
+  - id: waterway
+    buffer: 4
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 3
+        include_when:
+          waterway: river
+      - source: osm
+        geometry: line
+        min_zoom: 6
+        include_when:
+          waterway: canal
+      - source: osm
+        geometry: line
+        min_zoom: 10
+        include_when:
+          waterway:
+            - brook
+            - ditch
+            - drain
+      - source: osm
+        geometry: line
+        min_zoom: 10
+        include_when:
+          waterway: stream
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        min_length_at_max_zoom: 0
+        tolerance: 0.75
+        tolerance_at_max_zoom: 0.125
+        buffer: 4
+
+  - id: landuse
+    buffer: 4
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 6
+        include_when:
+          leisure: park
+        attributes:
+          - key: class
+            value: park
+    tile_post_process:
+      merge_polygons:
+        min_area: 4
+        min_area_at_max_zoom: 0.5
+        tolerance: 0.75
+        tolerance_at_max_zoom: 0.14
+
+  - id: roads
+    buffer: 8
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 3
+        include_when:
+          highway:
+            - motorway
+            - motorway_link
+        attributes: *motorway_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 5
+        include_when:
+          highway:
+            - trunk
+            - trunk_link
+        attributes: *trunk_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 6
+        include_when:
+          highway:
+            - primary
+            - primary_link
+        attributes: *primary_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 8
+        include_when:
+          highway:
+            - secondary
+            - secondary_link
+        attributes: *secondary_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 10
+        include_when:
+          highway:
+            - tertiary
+            - tertiary_link
+        attributes: *tertiary_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 11
+        include_when:
+          highway:
+            - residential
+            - living_street
+            - unclassified
+        attributes: *residential_attrs
+      - source: osm
+        geometry: line
+        min_zoom: 8
+        include_when:
+          railway: rail
+        attributes: *railway_attrs
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        min_length_at_max_zoom: 0
+        tolerance: 0.75
+        tolerance_at_max_zoom: 0.125
+        buffer: 8
+
+  - id: buildings
+    buffer: 4
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 13
+        include_when:
+          __all__:
+            - building: __any__
+            - __not__:
+                building: "no"
+    tile_post_process:
+      merge_polygons:
+        min_area: 4
+        min_area_at_max_zoom: 0.5
+        tolerance: 0.5
+        tolerance_at_max_zoom: 0.1
+
+# coastline:start
+  - id: coastline
+    buffer: 4
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 0
+        include_when:
+          natural: coastline
+        attributes:
+          - key: class
+            value: coastline
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0
+        min_length_at_max_zoom: 0
+        tolerance: 0.9
+        tolerance_at_max_zoom: 0.18
+        buffer: 4
+# coastline:end
+
+examples:
+  - name: motorway-link-normalizes-to-motorway
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: motorway_link
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 3
+        tags:
+          class: motorway
+
+  - name: living-street-normalizes-to-residential
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: living_street
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 11
+        tags:
+          class: residential
+
+  - name: unclassified-normalizes-to-residential
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: unclassified
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 11
+        tags:
+          class: residential
+
+  - name: service-is-dropped
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: service
+    output: []
+
+  - name: footway-is-dropped
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: footway
+    output: []
+
+  - name: water-polygon-included
+    input:
+      source: osm
+      geometry: polygon
+      tags:
+        natural: water
+    output:
+      - layer: water
+        geometry: polygon
+        min_zoom: 0
+
+  - name: sea-polygon-included
+    input:
+      source: water_polygons
+      geometry: polygon
+      tags: {}
+    output:
+      - layer: water
+        geometry: polygon
+        min_zoom: 0
+
+  - name: river-waterway-included
+    input:
+      source: osm
+      geometry: line
+      tags:
+        waterway: river
+    output:
+      - layer: waterway
+        geometry: line
+        min_zoom: 3
+
+  - name: harbour-water-polygon-included
+    input:
+      source: osm
+      geometry: polygon
+      tags:
+        water: harbour
+    output:
+      - layer: water
+        geometry: polygon
+        min_zoom: 0
+
+  - name: ditch-waterway-included
+    input:
+      source: osm
+      geometry: line
+      tags:
+        waterway: ditch
+    output:
+      - layer: waterway
+        geometry: line
+        min_zoom: 10
+
+  - name: pedestrian-is-dropped
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: pedestrian
+    output: []
+
+  - name: railway-line-included
+    input:
+      source: osm
+      geometry: line
+      tags:
+        railway: rail
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 8
+        tags:
+          class: rail
+
+  - name: park-polygon-included
+    input:
+      source: osm
+      geometry: polygon
+      tags:
+        leisure: park
+        name: "Central Park"
+    output:
+      - layer: landuse
+        geometry: polygon
+        min_zoom: 6
+        tags:
+          class: park
+
+# coastline-example:start
+  - name: coastline-optional-layer
+    input:
+      source: osm
+      geometry: line
+      tags:
+        natural: coastline
+    output:
+      - layer: coastline
+        geometry: line
+        min_zoom: 0
+        tags:
+          class: coastline
+# coastline-example:end
+
+  - name: building-polygon-included
+    input:
+      source: osm
+      geometry: polygon
+      tags:
+        building: yes
+    output:
+      - layer: buildings
+        geometry: polygon
+        min_zoom: 13
+
+  - name: track-is-dropped
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: track
+    output: []

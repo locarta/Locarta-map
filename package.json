@@ -1,0 +1,28 @@
+{
+  "name": "locarta-pmtiles",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Build Locarta PMTiles and preview them locally.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "pmtiles",
+    "planetiler",
+    "maplibre",
+    "openstreetmap",
+    "locarta"
+  ],
+  "scripts": {
+    "doctor": "bash scripts/doctor.sh",
+    "build:tiles": "bash pipeline/build.sh",
+    "validate": "bash pipeline/validate.sh",
+    "dev": "npm --workspace web run dev",
+    "build": "npm --workspace web run build",
+    "typecheck": "npm --workspace web run typecheck"
+  },
+  "workspaces": [
+    "web"
+  ]
+}
